@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>stuckat90</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f6f7f4; --ink: #1d2420; --soft: #5a665e; --line: #ccd3cc; --card: #fff; --bar: #2f7d4f; --bad: #b3372b; --warn: #8a5a00; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #141815; --ink: #e8ece7; --soft: #a0aca3; --line: #38413a; --card: #1c221e; --bar: #6cc48d; --bad: #ff8d7e; --warn: #e6b656; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
+  main { max-width: 46rem; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
+  header { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+  h1 { font-size: 1.5rem; margin: 0; }
+  .loadbar { height: 14px; border: 2px solid var(--ink); margin: 1rem 0 1.75rem; padding: 2px; }
+  .loadbar i { display: block; height: 100%; width: 90%; background: var(--bar); transition: width .3s; }
+  .busy i { animation: creep 8s ease-out; }
+  .bad i { background: var(--bad); }
+  .good i { width: 100%; }
+  @keyframes creep { from { width: 0; } to { width: 90%; } }
+  @media (prefers-reduced-motion: reduce) { .busy i { animation: none; } .loadbar i { transition: none; } }
+  form { display: grid; grid-template-columns: 1fr auto; gap: .6rem; }
+  label { grid-column: 1 / -1; font-weight: 600; }
+  input, select, button { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--soft); border-radius: 4px; padding: .6rem .75rem; min-width: 0; min-height: 44px; }
+  button.go { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  .lang { min-height: 0; padding: .25rem .6rem; font-size: .9rem; cursor: pointer; }
+  .host { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; color: var(--soft); }
+  .host select { padding: .35rem .5rem; min-height: 0; color: var(--ink); }
+  :focus-visible { outline: 3px solid var(--bar); outline-offset: 2px; }
+  #result { margin-top: 2rem; }
+  h2 { font-size: 1.25rem; margin: 0 0 .25rem; }
+  .soft { color: var(--soft); margin: 0 0 1rem; overflow-wrap: anywhere; }
+  article { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.1rem; margin: .8rem 0; }
+  article h3 { margin: 0 0 .35rem; font-size: 1.05rem; overflow-wrap: anywhere; }
+  article p { margin: .3rem 0; overflow-wrap: anywhere; }
+  .tag { font-size: .85rem; font-weight: 600; }
+  .blocker .tag { color: var(--bad); } .warning .tag { color: var(--warn); } .note .tag { color: var(--soft); }
+  ul { margin: .5rem 0 0; padding-left: 1.1rem; font-size: .9rem; color: var(--soft); overflow-wrap: anywhere; }
+  code, pre { font-family: ui-monospace, Consolas, monospace; font-size: .9em; }
+  pre { background: var(--bg); border: 1px solid var(--line); padding: .8rem; overflow-x: auto; border-radius: 4px; }
+</style>
+<main>
+  <header><h1>stuckat90</h1><button class="lang" type="button" id="lang"></button></header>
+  <div class="loadbar" id="bar" aria-hidden="true"><i></i></div>
+  <form id="form">
+    <label for="url" id="label"></label>
+    <input id="url" name="url" type="text" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://example.com/my-game/" required>
+    <button class="go" id="go"></button>
+    <div class="host"><span id="hostlabel"></span>
+      <select id="host" aria-labelledby="hostlabel"><option value="" id="auto"></option>
+        <option value="nginx">nginx</option><option value="apache">Apache / LiteSpeed</option><option value="caddy">Caddy</option>
+        <option value="netlify">Netlify</option><option value="cloudflare-pages">Cloudflare Pages</option><option value="vercel">Vercel</option>
+        <option value="firebase">Firebase Hosting</option><option value="github-pages">GitHub Pages</option><option value="itch">itch.io</option>
+      </select></div>
+  </form>
+  <section id="result" aria-live="polite"></section>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const words = {
+    en: { label: 'Address of the game that will not load', go: 'Check', busy: 'Checking…', host: 'Host', auto: 'Find out for me', copy: 'Copy', copied: 'Copied', failed: 'The check did not finish. Try again.', other: '繁體中文' },
+    'zh-TW': { label: '打不開的遊戲網址', go: '檢查', busy: '檢查中…', host: '主機', auto: '自動判斷', copy: '複製', copied: '已複製', failed: '檢查沒有跑完，請再試一次。', other: 'English' },
+  };
+  let lang = /^zh/i.test(navigator.language) ? 'zh-TW' : 'en';
+  let last = null;
+
+  function el(tag, props = {}, ...kids) {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...kids.filter((k) => k !== null));
+    return node;
+  }
+  // Report text marks code with backticks. Everything goes in as text, never as HTML.
+  const rich = (text) => text.split('`').map((part, i) => (i % 2 ? el('code', {}, part) : part));
+
+  function label() {
+    const w = words[lang];
+    document.documentElement.lang = lang;
+    $('label').textContent = w.label; $('go').textContent = w.go; $('lang').textContent = w.other;
+    $('hostlabel').textContent = w.host; $('auto').textContent = w.auto;
+  }
+
+  function copyButton(code) {
+    const button = el('button', { type: 'button', className: 'lang' }, words[lang].copy);
+    button.onclick = async () => { await navigator.clipboard.writeText(code); button.textContent = words[lang].copied; };
+    return button;
+  }
+
+  function show(r) {
+    const out = [el('h2', {}, r.headline), el('p', { className: 'soft' }, [r.summary, r.frame].filter(Boolean).join(' · '))];
+    if (r.hint) out.push(el('p', {}, r.hint));
+    for (const f of r.findings) {
+      out.push(el('article', { className: f.level },
+        el('span', { className: 'tag' }, f.label), el('h3', {}, ...rich(f.title)), el('p', {}, ...rich(f.why)),
+        el('p', {}, el('strong', {}, `${f.todo}: `), ...rich(f.action)),
+        f.files.length ? el('ul', {}, ...f.files.map((x) => el('li', {}, x)), f.more ? el('li', {}, f.more) : null) : null));
+    }
+    if (r.fixes.length) out.push(el('h2', {}, r.fixTitle));
+    for (const x of r.fixes) {
+      out.push(el('article', {}, el('p', {}, ...rich(x.text)),
+        x.code ? el('pre', { tabIndex: 0 }, x.code) : null, x.code ? copyButton(x.code) : null,
+        x.after ? el('p', {}, x.after) : null, x.tested ? el('p', { className: 'soft' }, x.tested) : null));
+    }
+    $('result').replaceChildren(...out);
+    $('bar').className = `loadbar ${r.ok ? 'good' : 'bad'}`;
+  }
+
+  async function run() {
+    last = { url: $('url').value, host: $('host').value };
+    $('go').disabled = true; $('go').textContent = words[lang].busy; $('bar').className = 'loadbar busy';
+    try {
+      const res = await fetch('/check', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...last, lang }) });
+      const body = await res.json();
+      if (!res.ok) throw new Error(res.status === 400 ? body.error : words[lang].failed);
+      show(body);
+    } catch (error) {
+      $('result').replaceChildren(el('p', { role: 'alert' }, error instanceof TypeError ? words[lang].failed : error.message));
+      $('bar').className = 'loadbar bad';
+    }
+    $('go').disabled = false; $('go').textContent = words[lang].go;
+  }
+  $('form').onsubmit = (event) => { event.preventDefault(); run(); };
+  $('lang').onclick = () => { lang = lang === 'en' ? 'zh-TW' : 'en'; label(); if (last) run(); };
+  label();
+</script>
+</html>
