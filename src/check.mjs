@@ -153,6 +153,8 @@ export async function check(input, { host, trustTypedHost = false, sameOriginOnl
     }
   }
 
+  const elsewhere = sameOriginOnly && !page.engine ? page.iframes.filter(({ url }) => url.origin !== page.url.origin) : [];
+
   report.gameUrl = page.url.href;
   report.embeddedIn = parent?.url.href ?? null;
   report.host = host ?? detectHost(page.url, page.headers);
@@ -166,6 +168,8 @@ export async function check(input, { host, trustTypedHost = false, sameOriginOnl
   if (pageType && !['text/html', 'application/xhtml+xml'].includes(pageType)) return fail('page-type', { type: pageType });
 
   const files = await loadAll(page, guard, sameOriginOnly);
+  // A game in a frame on another server was not looked at either. Say so, or the folder would seem ready.
+  page.external.push(...elsewhere.map(({ url }) => url.href));
   const pageResult = checkPage(page, parent, files);
   report.engine = page.engine;
   report.threads = pageResult.threads;

@@ -163,6 +163,9 @@ test('files on other servers are counted, not fetched', async () => {
     const url = `http://localhost:${other.address().port}`;
     const report = await run({ ...godotBuild(), 'index.html': page(`<script src="${url}/lib.js"></script><iframe src="${url}/"></iframe>`) });
     assert.ok(ids(report).includes('external-files'));
+    // The whole game is somewhere else: nothing here was checked, so it must not look ready.
+    const framed = await run({ 'index.html': page(`<iframe src="a.html"></iframe><iframe src="b.html"></iframe><iframe src="${url}/game/"></iframe>`), 'a.html': page(''), 'b.html': page('') });
+    assert.ok(ids(framed).includes('external-files'));
     assert.equal(hits, 0);
   } finally {
     other.close();
