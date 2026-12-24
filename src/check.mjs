@@ -139,11 +139,10 @@ export async function check(input, { host, trustTypedHost = false, sameOriginOnl
   }
 
   let parent = null;
-  const elsewhere = [];
   if (page.status === 200 && !page.engine && page.iframes.length) {
     const onItch = /(^|\.)itch\.io$/.test(page.url.hostname);
     for (const frame of page.iframes.slice(0, 2)) {
-      if (sameOriginOnly && frame.url.origin !== page.url.origin) { elsewhere.push(frame.url.href); continue; }
+      if (sameOriginOnly && frame.url.origin !== page.url.origin) continue;
       if (page.url.protocol === 'https:' && frame.url.protocol === 'http:') continue;
       const inner = await loadPage(frame.url, guard).catch(() => null);
       if (inner && (inner.engine || onItch)) {
@@ -153,6 +152,8 @@ export async function check(input, { host, trustTypedHost = false, sameOriginOnl
       }
     }
   }
+
+  const elsewhere = sameOriginOnly && !page.engine ? page.iframes.filter(({ url }) => url.origin !== page.url.origin) : [];
 
   report.gameUrl = page.url.href;
   report.embeddedIn = parent?.url.href ?? null;
@@ -168,7 +169,7 @@ export async function check(input, { host, trustTypedHost = false, sameOriginOnl
 
   const files = await loadAll(page, guard, sameOriginOnly);
   // A game in a frame on another server was not looked at either. Say so, or the folder would seem ready.
-  page.external.push(...elsewhere);
+  page.external.push(...elsewhere.map(({ url }) => url.href));
   const pageResult = checkPage(page, parent, files);
   report.engine = page.engine;
   report.threads = pageResult.threads;
