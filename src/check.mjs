@@ -7,7 +7,7 @@ import { detectHost, fixesFor } from './hosts.mjs';
 
 const MAX_FILES = 40;
 const PARALLEL = 4;
-const LEVELS = ['blocker', 'warning', 'note'];
+const LEVELS = ['blocker', 'setup', 'warning', 'note'];
 
 export function parseTarget(input) {
   let text = String(input ?? '').trim();
@@ -63,10 +63,16 @@ async function loadFile(asset, page, guard, wholeScripts) {
   }
 }
 
-async function loadAll(page, guard) {
+async function loadAll(page, guard, sameOriginOnly) {
   const files = [];
   const seen = new Set();
-  let batch = page.assets;
+  const external = new Set();
+  const here = (list) => list.filter((a) => {
+    if (!sameOriginOnly || a.url.origin === page.url.origin) return true;
+    external.add(a.url.href);
+    return false;
+  });
+  let batch = here(page.assets);
   // Scripts can name more files, and those can only be found after reading them.
   for (let round = 0; round < 3 && batch.length; round++) {
     batch = batch.filter((a) => !seen.has(a.url.href)).slice(0, MAX_FILES - files.length);
@@ -89,8 +95,9 @@ async function loadAll(page, guard) {
         } else next.push(...assetsInScript(text(), file.asset.url));
       }
     }
-    batch = dedupe(next);
+    batch = here(dedupe(next));
   }
+  page.external = [...external];
   return files;
 }
 
@@ -114,8 +121,10 @@ const describeFile = ({ asset, res, decoded, error, threads }) => ({
  * @param {{ host?: string, trustTypedHost?: boolean }} [options]
  *   trustTypedHost: let the typed address be a private one (localhost, LAN).
  *   Leave it off for anything that takes addresses from other people.
+ *   sameOriginOnly and refine are for folder.mjs: skip files on other servers,
+ *   and reword the findings before they are grouped.
  */
-export async function check(input, { host, trustTypedHost = false } = {}) {
+export async function check(input, { host, trustTypedHost = false, sameOriginOnly = false, refine = (findings) => findings } = {}) {
   const target = parseTarget(input);
   const guard = createGuard(trustTypedHost ? [target.hostname] : []);
   const report = { url: target.href, gameUrl: target.href, embeddedIn: null, engine: null, threads: false, host: null, files: [], findings: [], fixes: [] };
@@ -133,6 +142,7 @@ export async function check(input, { host, trustTypedHost = false } = {}) {
   if (page.status === 200 && !page.engine && page.iframes.length) {
     const onItch = /(^|\.)itch\.io$/.test(page.url.hostname);
     for (const frame of page.iframes.slice(0, 2)) {
+      if (sameOriginOnly && frame.url.origin !== page.url.origin) continue;
       if (page.url.protocol === 'https:' && frame.url.protocol === 'http:') continue;
       const inner = await loadPage(frame.url, guard).catch(() => null);
       if (inner && (inner.engine || onItch)) {
@@ -155,14 +165,14 @@ export async function check(input, { host, trustTypedHost = false } = {}) {
   const pageType = String(page.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
   if (pageType && !['text/html', 'application/xhtml+xml'].includes(pageType)) return fail('page-type', { type: pageType });
 
-  const files = await loadAll(page, guard);
+  const files = await loadAll(page, guard, sameOriginOnly);
   const pageResult = checkPage(page, parent, files);
   report.engine = page.engine;
   report.threads = pageResult.threads;
   report.files = files.map(describeFile);
   const findings = [...files.flatMap((file) => checkFile(file, page)), ...pageResult.findings];
   if (!files.length) findings.push({ id: 'nothing-found', level: 'note', file: null, data: {} });
-  report.findings = group(findings);
+  report.findings = group(refine(findings, page, files));
   report.fixes = fixesFor(report);
   return finish(report);
 }
@@ -171,7 +181,7 @@ export async function check(input, { host, trustTypedHost = false } = {}) {
 function group(findings) {
   const groups = new Map();
   for (const { id, level, file, data } of findings) {
-    const key = `${id}|${level}|${data.encoding ?? ''}|${data.rootPath ?? ''}|${data.type ?? ''}`;
+    const key = `${id}|${level}|${data.encoding ?? ''}|${data.rootPath ?? ''}|${data.type ?? ''}|${data.actual ?? ''}`;
     if (!groups.has(key)) groups.set(key, { id, level, files: [], data });
     if (file) groups.get(key).files.push(file.asset.url.href);
   }

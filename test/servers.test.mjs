@@ -10,6 +10,7 @@ import { createServer } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { check } from '../src/check.mjs';
+import { checkFolder } from '../src/folder.mjs';
 import { godotBuild, unityBuild } from './fixtures.mjs';
 
 const find = (names) => names.flatMap((n) => [n, ...['/usr/sbin', '/usr/bin', '/usr/local/bin', '/opt/homebrew/bin'].map((d) => `${d}/${n}`)])
@@ -172,6 +173,27 @@ for (const [id, server] of Object.entries(SERVERS)) {
           assert.equal(gone.status, 404);
           await gone.text(); // throws if the error page claims to be Brotli
         });
+      });
+    }
+    // The other direction: settings printed before anything was online.
+    for (const [title, files] of CASES.filter(([, , options]) => !Object.keys(options).length)) {
+      test(`${title}, settings from the folder check`, async () => {
+        const dir = await mkdtemp(path.join(os.tmpdir(), 'stuckat90-'));
+        try {
+          for (const [name, body] of Object.entries(files)) {
+            await mkdir(path.dirname(path.join(dir, name)), { recursive: true });
+            await writeFile(path.join(dir, name), body);
+          }
+          const { fixes: [fix] } = await checkFolder(dir, { host: id });
+          await withServer(server, { fix: fix.code }, files, async (url) => {
+            const online = await check(url, { trustTypedHost: true });
+            assert.deepEqual(online.findings.filter((f) => f.level === 'blocker'), [], `still wrong with:\n${fix.code}`);
+            assert.deepEqual(online.findings, []);
+            await reallyLoads(url, files);
+          });
+        } finally {
+          await rm(dir, { recursive: true, force: true });
+        }
       });
     }
   });

@@ -48,12 +48,12 @@ const FINDINGS = {
     zh: (d) => ['有檔案沒有回應', `連線失敗（${d.reason}）。`, '再試一次。一直失敗的話，檢查放這個檔案的伺服器。'],
   },
   missing: {
-    en: (d) => [`A file is missing (HTTP ${d.status})`, d.rootPath
+    en: (d) => d.actual ? ['A file name differs in upper and lower case', `The page asks for one name, but the file is called ${code(d.actual)}. It works on Windows and macOS, not on a web host.`, 'Make the two names the same.'] : [`A file is missing (HTTP ${d.status})`, d.rootPath
       ? 'The page asks for it at the top of the site, but the game lives in a subfolder.'
       : d.underscore ? 'GitHub Pages leaves out folders that start with an underscore.' : 'The page asks for it, but it is not there. Upper and lower case count.',
     d.rootPath ? 'Make the path relative. In Vite, set `base: "./"` and build again.'
       : d.underscore ? 'Add an empty file named `.nojekyll` next to index.html.' : 'Upload the file, or fix its name.'],
-    zh: (d) => [`少了檔案（HTTP ${d.status}）`, d.rootPath
+    zh: (d) => d.actual ? ['檔名的大小寫不一致', `頁面要的名字和實際檔名 ${code(d.actual)} 不同。在 Windows 和 macOS 上可以，放上網頁主機就找不到。`, '把兩邊的名字改成一樣。'] : [`少了檔案（HTTP ${d.status}）`, d.rootPath
       ? '頁面到網站最上層找它，但遊戲放在子資料夾裡。'
       : d.underscore ? 'GitHub Pages 會略過底線開頭的資料夾。' : '頁面要它，但那裡沒有。大小寫不同也算不同檔案。',
     d.rootPath ? '改成相對路徑。用 Vite 的話，設定 `base: "./"` 再重新打包。'
@@ -70,6 +70,54 @@ const FINDINGS = {
   'lfs-pointer': {
     en: () => ['A Git LFS pointer was uploaded instead of the file', 'It is about 130 bytes of text that says where the real file is. GitHub Pages does not fetch the real one.', 'Take the file out of Git LFS, or deploy with a workflow that checks out LFS files.'],
     zh: () => ['上傳的是 Git LFS 的指標，不是檔案', '那只是大約 130 bytes 的文字，寫著真正的檔案在哪。GitHub Pages 不會去抓真的檔案。', '把這個檔案移出 Git LFS，或改用會取出 LFS 檔案的部署流程。'],
+  },
+  'no-index': {
+    en: (d) => ['There is no index.html in this folder', d.found ? `There is one at ${code(d.found)}.` : 'Web hosts open that file first.', d.found ? 'Check and upload the folder that holds it, not the one above.' : 'Point at the folder your engine exported to.'],
+    zh: (d) => ['這個資料夾裡沒有 index.html', d.found ? `${code(d.found)} 有一個。` : '網頁主機會先打開這個檔案。', d.found ? '檢查和上傳時，選它所在的資料夾，不要選外面那層。' : '請指向引擎匯出的那個資料夾。'],
+  },
+  'host-encoding': {
+    en: (d) => [`Your host has to say these files are ${ENC[d.encoding]}-compressed`, `Without that, the browser cannot read them and loading stops.${d.encoding === 'br' ? ' Brotli also needs https.' : ''}`, `Send these files with ${code(`Content-Encoding: ${d.encoding}`)}.`],
+    zh: (d) => [`主機要說明這些檔案用 ${ENC[d.encoding]} 壓縮過`, `沒說的話，瀏覽器讀不懂，載入會停住。${d.encoding === 'br' ? 'Brotli 還需要 https。' : ''}`, `送出這些檔案時加上 ${code(`Content-Encoding: ${d.encoding}`)}。`],
+  },
+  'host-no-encoding': {
+    en: (d) => [`This host will not say these files are ${ENC[d.encoding]}-compressed`, 'The browser gets packed bytes, cannot read them, and loading stops.', 'Change the build before you upload. The step is below.'],
+    zh: (d) => [`這個主機不會說明檔案用 ${ENC[d.encoding]} 壓縮過`, '瀏覽器拿到壓縮過的內容，讀不懂，載入會停住。', '上傳前先改打包設定，步驟在下面。'],
+  },
+  'host-isolation': {
+    en: () => ['The game uses threads, so the page needs two extra headers', 'Without them the browser has no SharedArrayBuffer and the game stops at the start. Threads also need https.', 'Turn them on at your host. The setting is below.'],
+    zh: () => ['遊戲用了多執行緒，頁面要多兩個標頭', '少了它們，瀏覽器沒有 SharedArrayBuffer，遊戲一開始就會停住。多執行緒也需要 https。', '在主機上開啟，設定在下面。'],
+  },
+  'host-no-isolation': {
+    en: () => ['The game uses threads, and this host cannot send the headers they need', 'The browser will have no SharedArrayBuffer and the game stops at the start.', 'Change the build or the host. The step is below.'],
+    zh: () => ['遊戲用了多執行緒，這個主機卻送不出必要的標頭', '瀏覽器不會有 SharedArrayBuffer，遊戲一開始就會停住。', '改打包設定或換主機，步驟在下面。'],
+  },
+  'host-wasm-type': {
+    en: () => ['Your server may not know the .wasm file type', 'Common nginx and Apache versions do not. The browser then cannot compile the file while it downloads. Most engines start more slowly; some stop.', 'Serve .wasm files as exactly `application/wasm`.'],
+    zh: () => ['你的伺服器可能不認得 .wasm', '常見版本的 nginx 和 Apache 都不認得。這樣瀏覽器沒辦法邊下載邊編譯，多數引擎會變慢，有些會直接停住。', '讓 .wasm 檔用 `application/wasm` 送出，一字不差。'],
+  },
+  'host-limit': {
+    en: (d) => [{
+      file: `A file is too large for this host (${mb(d.value)})`, total: `The export is too large for this host (${mb(d.value)})`,
+      count: `Too many files for this host (${d.value})`, path: `A file name is too long for this host (${d.value} characters)`,
+    }[d.what], `The limit is ${d.what === 'count' ? `${d.max} files` : d.what === 'path' ? `${d.max} characters, folders included` : mb(d.max)}.`, {
+      file: 'Compress it more, split it, or load it from another server.', total: 'Leave out files the game does not need, or compress sound and pictures more.',
+      count: 'Pack the small files together, and leave out files the game does not need.', path: 'Shorten the file or folder names.',
+    }[d.what]],
+    zh: (d) => [{
+      file: `有檔案超過這個主機的大小上限（${mb(d.value)}）`, total: `整份匯出超過這個主機的大小上限（${mb(d.value)}）`,
+      count: `檔案數超過這個主機的上限（${d.value} 個）`, path: `有檔名超過這個主機的長度上限（${d.value} 個字元）`,
+    }[d.what], `上限是 ${d.what === 'count' ? `${d.max} 個檔案` : d.what === 'path' ? `${d.max} 個字元，資料夾名稱也算` : mb(d.max)}。`, {
+      file: '壓得更小、拆開，或改從別的伺服器載入。', total: '拿掉遊戲用不到的檔案，或把聲音和圖片壓得更小。',
+      count: '把小檔案打包在一起，並拿掉遊戲用不到的檔案。', path: '縮短檔名或資料夾名稱。',
+    }[d.what]],
+  },
+  'absolute-path': {
+    en: (d) => ['The page looks for files at the top of the site', d.host === 'itch' ? 'itch.io puts every game in a subfolder, so these files will not be found.' : 'That works only if the game is not in a subfolder of the site.', 'Make the paths relative. In Vite, set `base: "./"` and build again.'],
+    zh: (d) => ['頁面到網站最上層找檔案', d.host === 'itch' ? 'itch.io 會把每個遊戲放進子資料夾，所以會找不到這些檔案。' : '只有遊戲不在子資料夾裡時才找得到。', '改成相對路徑。用 Vite 的話，設定 `base: "./"` 再重新打包。'],
+  },
+  'external-files': {
+    en: (d) => [`${d.count} ${d.count === 1 ? 'file comes' : 'files come'} from other servers`, 'These were not checked.', 'After you upload, check the address of the game too.'],
+    zh: (d) => [`有 ${d.count} 個檔案來自別的伺服器`, '這些沒有檢查。', '上傳後，再檢查一次遊戲的網址。'],
   },
   empty: {
     en: () => ['A file is empty', 'The server sends 0 bytes. The upload was probably cut off.', 'Upload the file again.'],
@@ -152,6 +200,7 @@ const WHERE = {
   'headers-file': ['Save this as `_headers` in the folder you publish.', '存成 `_headers`，放在你發佈的資料夾裡。'],
   vercel: ['Merge this into `vercel.json`.', '併進 `vercel.json`。'],
   firebase: ['Merge this into `firebase.json`.', '併進 `firebase.json`。'],
+  'unknown-folder': ['These are the headers your host has to send. Add --host with its name to get a config file.', '以下是主機該送出的標頭。加上 --host 和主機名稱，就能拿到設定檔。'],
   unknown: ['I could not tell which host this is. These are the headers it has to send. Name the host (the Host menu, or --host) to get a config file.', '看不出這是哪一種主機。以下是它該送出的標頭；指定主機（主機選單或 --host）就能拿到設定檔。'],
 };
 
@@ -174,6 +223,7 @@ const STEPS = {
 
 const UI = {
   blocker: ['Stops the game', '會讓遊戲打不開'],
+  setup: ['Your host has to do this', '主機要配合'],
   warning: ['Could be better', '可以更好'],
   note: ['Note', '備註'],
   todo: ['Do this', '這樣改'],
@@ -186,10 +236,20 @@ const UI = {
   bad: [(n) => `${n} ${n === 1 ? 'thing stops' : 'things stop'} this game from loading.`, (n) => `找到 ${n} 個會讓遊戲打不開的問題。`],
   summary: [(e, h, n) => `${e} · ${h} · ${n} files checked`, (e, h, n) => `${e} · ${h} · 檢查了 ${n} 個檔案`],
   unknownEngine: ['engine unknown', '認不出引擎'],
+  noHost: ['no host chosen', '沒有指定主機'],
   unknownHost: ['host unknown', '認不出主機'],
   frame: [(u) => `The game runs in a frame. Checked: ${u}`, (u) => `遊戲放在內嵌框裡，檢查的是：${u}`],
   'tested-server': [(h) => `Tried on a real ${h} server.`, (h) => `在真的 ${h} 伺服器上試過。`],
   'tested-docs': [(h) => `Written from ${h}'s documentation. Not tried there yet.`, (h) => `照 ${h} 的說明文件寫的，還沒在上面實際試過。`],
+  folderOk: ['This export is ready to upload.', '這份匯出可以上傳了。'],
+  folderSetup: ['The files are fine. Your host needs the settings below.', '檔案沒問題，主機需要下面的設定。'],
+  folderBad: [(n) => `${n} ${n === 1 ? 'thing' : 'things'} will stop this game after you upload it.`, (n) => `有 ${n} 個問題會讓遊戲上傳後打不開。`],
+  noFolder: ['There is no such folder.', '找不到這個資料夾。'],
+  written: [(f) => `Saved ${f} next to index.html.`, (f) => `已把 ${f} 存在 index.html 旁邊。`],
+  same: [(f) => `${f} already has these settings.`, (f) => `${f} 已經有這些設定。`],
+  exists: [(f) => `${f} already exists, so I left it alone. Add the lines above yourself.`, (f) => `${f} 已經存在，所以沒有動它。請自己加上面那幾行。`],
+  nothingToWrite: ['There is no settings file to save for this check.', '這次沒有設定檔可以存。'],
+  play: [(u) => `Play it here: ${u}\nThis server sends the right headers. If the game runs here but not online, the host is the cause.\nPress Ctrl+C to stop.`, (u) => `在這裡玩：${u}\n這個伺服器會送出正確的標頭。這裡能玩、上線後不能玩，問題就在主機。\n按 Ctrl+C 結束。`],
   badUrl: ['That is not a web address.', '這不是網址。'],
 };
 

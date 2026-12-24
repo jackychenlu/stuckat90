@@ -2,7 +2,7 @@
   "name": "stuckat90",
   "version": "0.1.0",
   "private": true,
-  "description": "Paste the URL of a web game that will not load. Find out why, and which hosting setting to change.",
+  "description": "Point it at a web game that will not load, online or before you upload it. Find out why, and which hosting setting to change.",
   "keywords": ["webgl", "unity", "godot", "emscripten", "wasm", "content-encoding", "brotli", "coop", "coep", "gamedev"],
   "license": "MIT",
   "author": "jackychenlu",
@@ -12,7 +12,7 @@
   "exports": "./src/check.mjs",
   "files": ["bin", "src", "README.zh-TW.md"],
   "scripts": {
-    "test": "node --test test/check.test.mjs test/serve.test.mjs test/servers.test.mjs test/unit.test.mjs",
+    "test": "node --test test/check.test.mjs test/folder.test.mjs test/serve.test.mjs test/servers.test.mjs test/unit.test.mjs",
     "start": "node bin/stuckat90.mjs --serve"
   }
 }

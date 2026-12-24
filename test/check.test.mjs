@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { check } from '../src/check.mjs';
+import { FOLDER_FINDINGS } from '../src/folder.mjs';
 import { toText } from '../src/report.mjs';
 import { findingIds, findingText } from '../src/text.mjs';
 import { godotBuild, host, pack, unityBuild, wasm } from './fixtures.mjs';
@@ -278,6 +279,6 @@ test('a hostile page cannot write escape codes to the terminal', async () => {
 // Needs a non-local http or https address, which this machine cannot serve.
 const RULES_TESTED_IN_UNIT = ['mixed-content', 'private-address', 'page-private', 'file-unreachable', 'brotli-over-http', 'threads-insecure', 'godot-insecure'];
 test('every finding is covered by a test', () => {
-  const missing = findingIds.filter((id) => !seen.has(id) && !RULES_TESTED_IN_UNIT.includes(id));
+  const missing = findingIds.filter((id) => !seen.has(id) && !RULES_TESTED_IN_UNIT.includes(id) && !FOLDER_FINDINGS.includes(id));
   assert.deepEqual(missing, []);
 });

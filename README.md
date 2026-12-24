@@ -42,6 +42,7 @@ You need Node.js 20.10 or newer. There is nothing else to install.
 
 ```sh
 npx github:jackychenlu/stuckat90 https://example.com/my-game/   # check a game
+npx github:jackychenlu/stuckat90 ./build --host itch             # check an export before you upload it
 npx github:jackychenlu/stuckat90 --serve                        # a local page with a box for the URL
 ```
 
@@ -50,10 +51,34 @@ npx github:jackychenlu/stuckat90 --serve                        # a local page w
 | `--host <name>` | Write the fix for this host: `nginx`, `apache`, `caddy`, `netlify`, `cloudflare-pages`, `vercel`, `firebase`, `github-pages`, `itch` |
 | `--lang en` / `--lang zh-TW` | Language of the report |
 | `--json` | Raw report for scripts |
+| `--write` | With a folder: save the host's settings file next to index.html (`.htaccess`, `_headers` or `vercel.json`). An existing file is never changed |
+| `--play` | With a folder: check it, then serve it on this computer with the right headers |
 | `--serve --port 9090` | Port for the local page |
 | `--serve --allow-private` | Let the local page check localhost and private addresses |
 
 The exit code is 0 when nothing stops the game, 1 when something does, and 2 for wrong usage.
+
+## Check before you upload
+
+Point it at the folder your engine exported to, and say where it is going:
+
+```
+$ npx github:jackychenlu/stuckat90 ./build --host github-pages
+
+2 things will stop this game after you upload it.
+Unity · GitHub Pages · 5 files checked
+
+✗ This host will not say these files are Brotli-compressed  Stops the game
+…
+✗ The game uses threads, and this host cannot send the headers they need  Stops the game
+…
+```
+
+It finds missing files, names that differ only in upper and lower case, Git LFS pointers, and paths that break in a subfolder. It also knows some hosts' own rules: size limits on itch.io, Cloudflare Pages and GitHub Pages, and folders that GitHub Pages leaves out.
+
+If the files are fine but the host needs settings, it prints them, and `--write` saves them for the hosts that read them from the folder.
+
+`--play` answers the other half of the question. It serves the folder at a localhost address with every header right. If the game runs there and not online, the host is the cause.
 
 ## What it checks
 
@@ -75,6 +100,8 @@ It knows how Unity and Godot pages list their files. On other pages it follows t
 
 Some more limits:
 
+- The folder check predicts what a host will do. For nginx, Apache and Caddy the tests start the real server with the printed settings and check that the game's files load. For the others it goes by their documentation.
+- `--play` was tested with requests from a script. Nobody has played a real game through it yet.
 - The tests use small stand-in builds. Thread detection was also tried on a real Godot 4.7 `.wasm` and on a real threaded module.
 - It has not been run against games on the public internet yet.
 - Nobody has looked at the `--serve` page in a real browser. Its behaviour was tested in a simulated one.
@@ -84,7 +111,7 @@ If a fix does not work on your host, please open an issue with the output of `--
 
 ## What it does on the network
 
-It makes one normal GET request for the page and for each file the page needs, 40 files at most. For large files it reads the beginning and hangs up. It sends no cookies and reports to nobody.
+It makes one normal GET request for the page and for each file the page needs, 40 files at most. For large files it reads the beginning and hangs up. A folder check stays on your computer: files the page loads from other servers are counted, not fetched. It sends no cookies and reports to nobody.
 
 A page can point at anything, so files on private addresses are never fetched unless you typed that same host yourself. The `--serve` page listens on your computer only, ignores requests from other websites, and refuses private addresses unless you pass `--allow-private`. The address test happens while connecting, so a DNS answer that changes later does not get around it. Behind an HTTP proxy the proxy looks up names, and that test cannot see them. `--serve` is made for one person on their own computer; do not put it on the internet.
 

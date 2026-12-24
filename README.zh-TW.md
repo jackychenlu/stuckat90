@@ -42,6 +42,7 @@ Unity · nginx · 檢查了 4 個檔案
 
 ```sh
 npx github:jackychenlu/stuckat90 https://example.com/my-game/   # 檢查遊戲
+npx github:jackychenlu/stuckat90 ./build --host itch             # 上傳前先檢查匯出的資料夾
 npx github:jackychenlu/stuckat90 --serve                        # 在本機開一個貼網址的頁面
 ```
 
@@ -50,10 +51,34 @@ npx github:jackychenlu/stuckat90 --serve                        # 在本機開�
 | `--host <名稱>` | 指定主機：`nginx`、`apache`、`caddy`、`netlify`、`cloudflare-pages`、`vercel`、`firebase`、`github-pages`、`itch` |
 | `--lang en`／`--lang zh-TW` | 報告的語言 |
 | `--json` | 給程式讀的原始結果 |
+| `--write` | 搭配資料夾：把主機的設定檔（`.htaccess`、`_headers` 或 `vercel.json`）存在 index.html 旁邊，已經有的檔案不會動 |
+| `--play` | 搭配資料夾：檢查完，在這台電腦上用正確的標頭開起來玩 |
 | `--serve --port 9090` | 本機頁面的連接埠 |
 | `--serve --allow-private` | 讓本機頁面也能檢查 localhost 和內部位址 |
 
 結束代碼：0 是沒有找到會擋住遊戲的問題，1 是有，2 是用法錯誤。
+
+## 上傳前先檢查
+
+指向引擎匯出的資料夾，並說要放到哪裡：
+
+```
+$ npx github:jackychenlu/stuckat90 ./build --host github-pages
+
+有 2 個問題會讓遊戲上傳後打不開。
+Unity · GitHub Pages · 檢查了 5 個檔案
+
+✗ 這個主機不會說明檔案用 Brotli 壓縮過  會讓遊戲打不開
+…
+✗ 遊戲用了多執行緒，這個主機卻送不出必要的標頭  會讓遊戲打不開
+…
+```
+
+它會找出少掉的檔案、只差大小寫的檔名、Git LFS 指標，以及放進子資料夾就會壞的路徑。它也知道一些主機自己的規定：itch.io、Cloudflare Pages、GitHub Pages 的大小上限，以及 GitHub Pages 會略過的資料夾。
+
+檔案沒問題、只差主機設定時，它會印出設定；主機會從資料夾讀設定的話，`--write` 可以直接存好。
+
+`--play` 回答另一半的問題：它在 localhost 用完全正確的標頭把資料夾開起來。那裡能玩、上線後不能玩，問題就在主機。
 
 ## 檢查什麼
 
@@ -75,6 +100,8 @@ npx github:jackychenlu/stuckat90 --serve                        # 在本機開�
 
 其他限制：
 
+- 檢查資料夾時，是在預測主機會怎麼做。nginx、Apache、Caddy 的測試會用印出的設定開真的伺服器，確認遊戲檔案載得進來；其他主機照它們的說明文件判斷。
+- `--play` 只用程式送請求測過，還沒有人用它玩過真的遊戲。
 - 測試用的是小型替身檔案。多執行緒的判斷另外拿真的 Godot 4.7 `.wasm` 和真的多執行緒模組試過。
 - 還沒拿公開網路上的遊戲跑過。
 - `--serve` 的頁面還沒有人在真的瀏覽器裡看過，只在模擬環境測過行為。
@@ -84,7 +111,7 @@ npx github:jackychenlu/stuckat90 --serve                        # 在本機開�
 
 ## 它會連到哪裡
 
-頁面和遊戲需要的每個檔案各讀一次，最多 40 個檔案。大檔案只讀開頭就斷線。不送 cookie，也不回報給任何人。
+頁面和遊戲需要的每個檔案各讀一次，最多 40 個檔案。大檔案只讀開頭就斷線。檢查資料夾時不會連出去：頁面從別的伺服器載入的檔案只會計數，不會去抓。不送 cookie，也不回報給任何人。
 
 頁面可以指向任何地方，所以內部位址上的檔案一律不抓，除非那就是你自己輸入的主機。`--serve` 的頁面只有這台電腦連得到，不理會其他網站送來的請求，預設也拒絕內部位址，加上 `--allow-private` 才放行。位址是在連線當下檢查的，之後才變動的 DNS 結果繞不過去。如果你在 HTTP 代理後面，網域是由代理查的，這項檢查就看不到。`--serve` 是給一個人在自己電腦上用的，請不要放到網路上。
 
