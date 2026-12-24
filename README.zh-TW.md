@@ -7,7 +7,7 @@
 [English](README.md)
 
 ```
-$ npx github:jackychenlu/stuckat90 http://localhost:8000 --lang zh-TW
+$ npx --allow-git=root github:jackychenlu/stuckat90 http://localhost:8000 --lang zh-TW
 
 找到 1 個會讓遊戲打不開的問題。
 Unity · nginx · 檢查了 4 個檔案
@@ -41,10 +41,12 @@ Unity · nginx · 檢查了 4 個檔案
 需要 Node.js 20.10 以上，其他都不用裝。
 
 ```sh
-npx github:jackychenlu/stuckat90 https://example.com/my-game/   # 檢查遊戲
-npx github:jackychenlu/stuckat90 ./build --host itch             # 上傳前先檢查匯出的資料夾
-npx github:jackychenlu/stuckat90 --serve                        # 在本機開一個貼網址的頁面
+npx --allow-git=root github:jackychenlu/stuckat90 https://example.com/my-game/   # 檢查遊戲
+npx --allow-git=root github:jackychenlu/stuckat90 ./build --host itch             # 上傳前先檢查匯出的資料夾
+npx --allow-git=root github:jackychenlu/stuckat90 --serve                        # 在本機開一個貼網址的頁面
 ```
+
+npm 12 要加 `--allow-git=root` 才肯從 GitHub 下載，舊版會略過這個參數。
 
 | 選項 | 用途 |
 |---|---|
@@ -63,7 +65,7 @@ npx github:jackychenlu/stuckat90 --serve                        # 在本機開�
 指向引擎匯出的資料夾，並說要放到哪裡：
 
 ```
-$ npx github:jackychenlu/stuckat90 ./build --host github-pages
+$ npx --allow-git=root github:jackychenlu/stuckat90 ./build --host github-pages
 
 有 2 個問題會讓遊戲上傳後打不開。
 Unity · GitHub Pages · 檢查了 5 個檔案

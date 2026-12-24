@@ -7,7 +7,7 @@ Give stuckat90 the address. It tells you what is wrong and which hosting setting
 [繁體中文](README.zh-TW.md)
 
 ```
-$ npx github:jackychenlu/stuckat90 http://localhost:8000
+$ npx --allow-git=root github:jackychenlu/stuckat90 http://localhost:8000
 
 1 thing stops this game from loading.
 Unity · nginx · 4 files checked
@@ -41,10 +41,12 @@ Put this inside the `server { }` block. If `root` or `alias` is inside a `locati
 You need Node.js 20.10 or newer. There is nothing else to install.
 
 ```sh
-npx github:jackychenlu/stuckat90 https://example.com/my-game/   # check a game
-npx github:jackychenlu/stuckat90 ./build --host itch             # check an export before you upload it
-npx github:jackychenlu/stuckat90 --serve                        # a local page with a box for the URL
+npx --allow-git=root github:jackychenlu/stuckat90 https://example.com/my-game/   # check a game
+npx --allow-git=root github:jackychenlu/stuckat90 ./build --host itch             # check an export before you upload it
+npx --allow-git=root github:jackychenlu/stuckat90 --serve                        # a local page with a box for the URL
 ```
+
+npm 12 downloads from GitHub only with `--allow-git=root`. Older versions ignore the flag.
 
 | Option | What it does |
 |---|---|
@@ -63,7 +65,7 @@ The exit code is 0 when nothing stops the game, 1 when something does, and 2 for
 Point it at the folder your engine exported to, and say where it is going:
 
 ```
-$ npx github:jackychenlu/stuckat90 ./build --host github-pages
+$ npx --allow-git=root github:jackychenlu/stuckat90 ./build --host github-pages
 
 2 things will stop this game after you upload it.
 Unity · GitHub Pages · 5 files checked
