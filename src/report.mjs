@@ -3,10 +3,16 @@ import { findingText, stepText, ui, whereText } from './text.mjs';
 
 const ENGINES = { unity: 'Unity', godot: 'Godot' };
 
-const shorten = (href, gameUrl) => {
+const shorten = (href, { gameUrl, folder }) => {
+  if (folder) return href; // already a path inside the folder
   const url = new URL(href);
   return url.origin === new URL(gameUrl).origin ? url.pathname : href;
 };
+
+function folderHeadline(report, lang, blockers) {
+  if (blockers) return ui(lang, 'folderBad', blockers);
+  return ui(lang, report.findings.some((f) => f.level === 'setup') ? 'folderSetup' : 'folderOk');
+}
 
 /** The report in words, ready for a terminal or a page. */
 export function describe(report, lang) {
@@ -14,9 +20,9 @@ export function describe(report, lang) {
   const blockers = report.findings.filter((f) => f.level === 'blocker').length;
   return {
     ok: report.ok,
-    headline: report.ok ? ui(lang, 'ok') : ui(lang, 'bad', blockers),
-    hint: report.ok ? ui(lang, 'okHint') : null,
-    summary: ui(lang, 'summary', ENGINES[report.engine] ?? ui(lang, 'unknownEngine'), hostName ?? ui(lang, 'unknownHost'), report.files.length),
+    headline: report.folder ? folderHeadline(report, lang, blockers) : report.ok ? ui(lang, 'ok') : ui(lang, 'bad', blockers),
+    hint: report.ok && !report.folder ? ui(lang, 'okHint') : null,
+    summary: ui(lang, 'summary', ENGINES[report.engine] ?? ui(lang, 'unknownEngine'), hostName ?? ui(lang, report.folder ? 'noHost' : 'unknownHost'), report.files.length),
     frame: report.embeddedIn ? ui(lang, 'frame', report.gameUrl) : null,
     findings: report.findings.map((f) => ({
       id: f.id,
@@ -24,14 +30,14 @@ export function describe(report, lang) {
       label: ui(lang, f.level),
       ...findingText(lang, f),
       todo: ui(lang, 'todo'),
-      files: f.files.slice(0, 5).map((href) => shorten(href, report.gameUrl)),
+      files: f.files.slice(0, 5).map((href) => shorten(href, report)),
       more: f.files.length > 5 ? ui(lang, 'more', f.files.length - 5) : null,
     })),
     fixTitle: ui(lang, 'fix'),
     fixes: report.fixes.map((fix) => {
       const name = HOSTS[fix.host]?.name;
       return {
-        text: fix.step ? stepText(lang, fix.step, name) : whereText(lang, fix.where),
+        text: fix.step ? stepText(lang, fix.step, name) : whereText(lang, report.folder && fix.where === 'unknown' ? 'unknown-folder' : fix.where),
         file: fix.file ?? null,
         code: fix.code ?? null,
         after: fix.after ? `${ui(lang, 'after')}: ${fix.after}` : null,
@@ -44,14 +50,14 @@ export function describe(report, lang) {
 // Addresses and header values come from the page being checked. Keep control
 // characters out of the terminal, where they could move the cursor or worse.
 // eslint-disable-next-line no-control-regex
-const clean = (text) => text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, '?');
+export const clean = (text) => text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, '?');
 
 export function toText(report, lang, { color = false } = {}) {
   const paint = (n) => (s) => (color ? `\x1b[${n}m${s}\x1b[0m` : s);
   const bold = paint(1);
   const dim = paint(2);
-  const tint = { blocker: paint(31), warning: paint(33), note: paint(36) };
-  const mark = { blocker: '✗', warning: '!', note: '·' };
+  const tint = { blocker: paint(31), setup: paint(35), warning: paint(33), note: paint(36) };
+  const mark = { blocker: '✗', setup: '→', warning: '!', note: '·' };
   const d = describe(report, lang);
   const lines = [(d.ok ? paint(32) : paint(31))(bold(clean(d.headline))), dim(clean(d.summary))];
   if (d.frame) lines.push(dim(clean(d.frame)));

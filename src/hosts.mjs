@@ -29,7 +29,7 @@ const has = (report, id) => report.findings.some((f) => f.id === id);
 function needsOf(report) {
   const encodings = new Set();
   for (const f of report.findings) {
-    if (f.id !== 'encoding-missing' && f.id !== 'encoding-double' && f.id !== 'unityweb-slow') continue;
+    if (f.id !== 'encoding-missing' && f.id !== 'host-encoding' && f.id !== 'encoding-double' && f.id !== 'unityweb-slow') continue;
     for (const href of f.files) {
       const name = new URL(href).pathname.toLowerCase();
       if (name.endsWith('.br')) encodings.add('br');
@@ -39,9 +39,9 @@ function needsOf(report) {
   }
   return {
     encodings: [...encodings],
-    wasmType: has(report, 'wasm-type'),
+    wasmType: has(report, 'wasm-type') || has(report, 'host-wasm-type'),
     jsType: has(report, 'script-type'),
-    isolation: has(report, 'isolation-missing') || has(report, 'isolation-worker'),
+    isolation: has(report, 'isolation-missing') || has(report, 'host-isolation') || has(report, 'host-no-isolation') || has(report, 'isolation-worker'),
   };
 }
 
@@ -183,13 +183,13 @@ export function fixesFor(report) {
     const config = host ? CONFIG[host]?.(needs, report) : headerTable(needs);
     if (config?.code) fixes.push({ host, tested, ...config });
   }
-  const blockedEncoding = report.findings.some((f) => f.level === 'blocker' && (f.id === 'encoding-missing' || f.id === 'encoding-double'));
+  const blockedEncoding = report.findings.some((f) => f.level === 'blocker' && (f.id === 'encoding-missing' || f.id === 'encoding-double' || f.id === 'host-no-encoding'));
   if (blockedEncoding && NO_ENCODING.has(host)) {
     fixes.push({ host, tested, step: report.engine === 'unity' ? 'unity-fallback' : 'upload-uncompressed' });
   }
   if (needs.isolation && NO_ISOLATION.has(host)) {
     fixes.push({ host, tested, step: host === 'itch' ? 'itch-isolation' : `no-threads-${report.engine ?? 'other'}` });
   }
-  if (blockedEncoding && host === 'vercel') fixes.push({ host, tested, step: 'vercel-recheck' });
+  if ((blockedEncoding || has(report, 'host-encoding')) && host === 'vercel') fixes.push({ host, tested, step: 'vercel-recheck' });
   return fixes;
 }
